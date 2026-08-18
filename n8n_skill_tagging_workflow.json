@@ -1,0 +1,146 @@
+{
+  "name": "ConsultBae Skill Auto-Tagger",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "On clicking 'execute'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [
+        250,
+        300
+      ],
+      "typeVersion": 1,
+      "id": "e9198642-12f5-412f-bda5-1a86a6cf38cc"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM candidates WHERE skills IS NOT NULL AND skills != '';"
+      },
+      "name": "SQLite Read",
+      "type": "n8n-nodes-base.sqlite",
+      "position": [
+        450,
+        300
+      ],
+      "typeVersion": 1,
+      "id": "97e1a388-9d8a-4c28-9844-32b55f69f8c6",
+      "credentials": {
+        "sqlite": {
+          "id": "your-sqlite-credential-id",
+          "name": "SQLite account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "name": "Loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "position": [
+        650,
+        300
+      ],
+      "typeVersion": 1,
+      "id": "7642dc54-72b6-4b92-807d-5a8a18df7b0d"
+    },
+    {
+      "parameters": {
+        "model": "gpt-3.5-turbo",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{$json[\"skills\"]}}"
+            }
+          ]
+        },
+        "systemMessage": "Categorize these skills into EXACTLY ONE of the following tags: 'automation-heavy', 'web dev', 'data', or 'other'. Return ONLY the tag. No extra text."
+      },
+      "name": "OpenAI / LLM",
+      "type": "n8n-nodes-base.openAi",
+      "position": [
+        850,
+        300
+      ],
+      "typeVersion": 1,
+      "id": "5531d041-3b7c-48be-a690-3a52c3848b30",
+      "credentials": {
+        "openAiApi": {
+          "id": "your-openai-credential-id",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE candidates SET skill_category = '{{$json[\"choices\"][0][\"message\"][\"content\"]}}' WHERE id = {{$node[\"Loop\"].json[\"id\"]}};"
+      },
+      "name": "SQLite Update",
+      "type": "n8n-nodes-base.sqlite",
+      "position": [
+        1050,
+        300
+      ],
+      "typeVersion": 1,
+      "id": "18f9d8a0-2f22-4a0b-9686-2df72c72b224"
+    }
+  ],
+  "connections": {
+    "On clicking 'execute'": {
+      "main": [
+        [
+          {
+            "node": "SQLite Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQLite Read": {
+      "main": [
+        [
+          {
+            "node": "Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop": {
+      "main": [
+        [
+          {
+            "node": "OpenAI / LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI / LLM": {
+      "main": [
+        [
+          {
+            "node": "SQLite Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQLite Update": {
+      "main": [
+        [
+          {
+            "node": "Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
